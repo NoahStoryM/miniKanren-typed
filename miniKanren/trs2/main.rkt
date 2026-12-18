@@ -14,7 +14,7 @@
 
 (require (for-syntax racket/base syntax/parse))
 
-(provide (all-defined-out))
+(provide (except-out (all-defined-out) predicate->relation))
 
 
 ;;; Terms and substitutions
@@ -297,24 +297,31 @@
 (define-syntax (run stx)
   (syntax-parse stx
     [(_ n (b0 b ...) g ...)
-     (define-values (xs checks)
-       (for/fold ([xs '()] [checks '()])
+     (define-values (xs pred-bindings checks)
+       (for/fold ([xs '()] [pred-bindings '()] [checks '()])
                  ([b (in-list (syntax->list #'(b0 b ...)))])
          (syntax-parse b
            #:datum-literals (:)
-           [x:id (values (cons #'x xs) checks)]
+           [x:id (values (cons #'x xs) pred-bindings checks)]
            [[x:id : T]
-            (values (cons #'x xs)
-                    (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
-                        checks
-                        (cons #'((predicate->relation (make-predicate T)) x)
-                              checks)))])))
+            (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
+                (values (cons #'x xs) pred-bindings checks)
+                (with-syntax ([p (car (generate-temporaries (list #'x)))])
+                  (values (cons #'x xs)
+                          (cons #'[p (make-predicate T)] pred-bindings)
+                          (cons #'((predicate->relation p) x) checks))))])))
      (with-syntax ([(x ...) (reverse xs)]
+                   [(binding ...) (reverse pred-bindings)]
                    [(check ...) (reverse checks)])
-       #'(run n q (fresh (x ...)
-                    (== (list x ...) q)
-                    g ...
-                    check ...)))]
+       (if (null? pred-bindings)
+           #'(run n q (fresh (x ...)
+                        (== (list x ...) q)
+                        g ...))
+           #'(let (binding ...)
+               (run n q (fresh (x ...)
+                          (== (list x ...) q)
+                          g ...
+                          check ...)))))]
     [(_ n q:id g ...)
      #'(let ([q (var 'q)])
          (map (reify q) (run-goal n (conj g ...))))]))

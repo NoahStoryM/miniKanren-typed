@@ -15,6 +15,8 @@
 
 ;; Ground scalar values, booleans (including #f), and lexical type aliases.
 (check-equal? (run* ([q : Count]) (== q 42)) '((42)))
+(check-equal? (run 1 ([Count : Count]) (== Count 42)) '((42)))
+(check-equal? (run* ([Count : Count] [y : Count]) (== Count y) (== y 42)) '((42 42)))
 (check-equal? (run* ([q : Integer]) (== q 'nope)) '())
 (check-equal? (run* ([q : Boolean]) (== q #f)) '((#f)))
 (check-equal? (run* ([q : String]) (== q "hi")) '(("hi")))
@@ -67,6 +69,20 @@
   (define-type Count Symbol)
   (define-type Any Integer)
   (check-equal? (run* ([q : Count]) (== q 'token)) '((token)))
+  (check-equal? (run 1 ([Count : Count]) (== Count 'token)) '((token)))
   (check-equal? (run* ([q : Any]) (== q 'nope)) '())
   (check-equal? (run* ([q : Any]) (== q 7)) '((7))))
 (require 'caller)
+
+;; Internal helpers stay private so legacy callers with same-named bindings do not conflict.
+(module user-helpers typed/racket/base
+  (provide predicate->relation)
+  (: predicate->relation Symbol)
+  (define predicate->relation 'user-helper))
+(module legacy-caller typed/racket/base
+  (require (except-in typed/rackunit fail)
+           (submod ".." user-helpers)
+           "../main.rkt")
+  (check-equal? predicate->relation 'user-helper)
+  (check-equal? (run 1 (q) (== q 42)) '((42))))
+(require 'legacy-caller)

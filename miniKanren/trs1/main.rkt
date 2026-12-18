@@ -13,7 +13,7 @@
 
 (require (for-syntax racket/base syntax/parse))
 
-(provide (all-defined-out))
+(provide (except-out (all-defined-out) predicate->relation))
 
 
 (define-type Literal (∪ Boolean Number Char Bytes String Keyword Null Symbol))
@@ -126,7 +126,8 @@
     [(_ n^ ([x:id : T]) g ...)
      (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
          #'(run n^ (x) g ...)
-         #'(run n^ (x) g ... ((predicate->relation (make-predicate T)) x)))]))
+         #'(let ([p (make-predicate T)])
+             (run n^ (x) g ... ((predicate->relation p) x))))]))
 (define-syntax-rule (run* (x) g* ...) (run #f (x) g* ...))
 
 ;;; Streams
