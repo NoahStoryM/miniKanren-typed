@@ -288,15 +288,36 @@
          (λ (s)
            (stream-lazy ((conj g ...) s))))]))
 
-(define-syntax run
-  (syntax-rules ()
-    [(_ n (x0 x ...) g ...)
-     (run n q (fresh (x0 x ...)
-                (== (list x0 x ...) q)
-                g ...))]
-    [(_ n q g ...)
-     (let ([q (var 'q)])
-       (map (reify q) (run-goal n (conj g ...))))]))
+(: predicate->relation (→ (→ Term Boolean) (→ Term Goal)))
+(define ((predicate->relation p) x)
+  (λ ([s : Substitution])
+    (define v (walk* x s))
+    (if (and (data? v) (p v)) (succeed s) (fail s))))
+
+(define-syntax (run stx)
+  (syntax-parse stx
+    [(_ n (b0 b ...) g ...)
+     (define-values (xs checks)
+       (for/fold ([xs '()] [checks '()])
+                 ([b (in-list (syntax->list #'(b0 b ...)))])
+         (syntax-parse b
+           #:datum-literals (:)
+           [x:id (values (cons #'x xs) checks)]
+           [[x:id : T]
+            (values (cons #'x xs)
+                    (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
+                        checks
+                        (cons #'((predicate->relation (make-predicate T)) x)
+                              checks)))])))
+     (with-syntax ([(x ...) (reverse xs)]
+                   [(check ...) (reverse checks)])
+       #'(run n q (fresh (x ...)
+                    (== (list x ...) q)
+                    g ...
+                    check ...)))]
+    [(_ n q:id g ...)
+     #'(let ([q (var 'q)])
+         (map (reify q) (run-goal n (conj g ...))))]))
 
 (define-syntax-rule (run* q g ...) (run #f q g ...))
 

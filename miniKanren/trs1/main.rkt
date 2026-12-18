@@ -11,6 +11,8 @@
 ;; Technology.  See NOTICE for details and for the changes made here.
 
 
+(require (for-syntax racket/base syntax/parse))
+
 (provide (all-defined-out))
 
 
@@ -105,13 +107,26 @@
 (define-syntax-rule (λG (x) body ...)
   (ann (λ (x) body ...) Goal))
 
-(define-syntax-rule (run n^ (x) g ...)
-  (let ([n n^] [x (var 'x)])
-    (if (or (not n) (> n 0))
-        (map∞ n
-              (λ ([s : Substitution]) (reify (walk* x s)))
-              ((all g ...) empty-s))
-        '())))
+(: predicate->relation (→ (→ Term Boolean) (→ Term Goal)))
+(define ((predicate->relation p) x)
+  (λG (s)
+    (define v (walk* x s))
+    (if (and (data? v) (p v)) (succeed s) (fail s))))
+
+(define-syntax (run stx)
+  (syntax-parse stx
+    #:datum-literals (:)
+    [(_ n^ (x:id) g ...)
+     #'(let ([n n^] [x (var 'x)])
+         (if (or (not n) (> n 0))
+             (map∞ n
+                   (λ ([s : Substitution]) (reify (walk* x s)))
+                   ((all g ...) empty-s))
+             '()))]
+    [(_ n^ ([x:id : T]) g ...)
+     (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
+         #'(run n^ (x) g ...)
+         #'(run n^ (x) g ... ((predicate->relation (make-predicate T)) x)))]))
 (define-syntax-rule (run* (x) g* ...) (run #f (x) g* ...))
 
 ;;; Streams
