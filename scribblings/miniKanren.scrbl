@@ -30,13 +30,15 @@ Each implementation follows its original code closely, so that it can
 be read alongside it, and gives every definition a type,
 so that the structure of the implementation (terms, substitutions,
 goals, and the streams that carry answers) is visible in the types.
-Every internal operator is exported.
+The core operators are exported so that they can be inspected and used
+independently; the query-syntax helpers remain private.
 
 The modules export many of the same names, so a program should require
 only one of them, or use @racket[prefix-in].
 
 @table-of-contents[]
 
+@include-section["query-annotations.scrbl"]
 @include-section["microKanren.scrbl"]
 @include-section["trs1.scrbl"]
 @include-section["trs2.scrbl"]
