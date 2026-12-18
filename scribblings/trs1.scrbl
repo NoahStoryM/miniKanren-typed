@@ -206,6 +206,34 @@ Since the check is appended, it cannot undo a committed choice made by
 ]
 }
 
+@subsection[#:tag "typed-run-elaboration"]{How query annotations become goals}
+
+For an annotation other than the built-in @racket[Any], the first form
+behaves like the schematic expansion below it:
+
+@racketblock[
+ (run* ([x : T]) g)
+ (let ([to (make-relation T)])
+   (run* (x) g (to x)))
+]
+
+Here @tt{make-relation} is a private macro: @tt{(make-relation T)}
+stands for @tt{(predicate->relation (make-predicate T))}.
+@tt{make-predicate} builds a Typed Racket predicate.
+@tt{predicate->relation} lifts that predicate to a relation: given a
+term, the relation produces a goal that checks its fully resolved value.
+Neither helper is part of the public API; the second form illustrates
+the expansion, not a query to copy into a client module.
+
+The relation is constructed outside the scope of the logic variable
+@racket[x], so the query binder cannot shadow the type name in
+@racket[T]. The goal @tt{(to x)} is appended after the user's goals and
+runs before counting or reifying answers. For example, in
+@racket[(run* ([x : Integer]) (== x 42))], @racket[(== x 42)] binds
+@racket[x] before the integer check; checking the still-unbound variable
+first would fail. Omitting the annotation or using the built-in
+@racket[Any] does not generate a check.
+
 @section[#:tag "trs1-goals"]{Goals}
 
 @deftogether[(@defthing[succeed Goal]

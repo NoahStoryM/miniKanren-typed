@@ -148,7 +148,8 @@ An unannotated binder or a binder annotated with the built-in
 @racket[Any] adds no goal, so it can still have a symbolic answer.
 These are answer checks, not static types for logic variables or
 constraints propagated by unification. They do not add annotations
-to @racket[fresh].
+to @racket[fresh]. See @secref["typed-run-elaboration"] for the
+schematic expansion.
 Since the check is appended, it cannot undo a committed choice made by
 @racket[conda] or @racket[condu].
 
