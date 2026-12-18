@@ -13,7 +13,7 @@
 
 (require (for-syntax racket/base syntax/parse))
 
-(provide (except-out (all-defined-out) predicate->relation))
+(provide (except-out (all-defined-out) make-relation predicate->relation))
 
 
 (define-type Literal (∪ Boolean Number Char Bytes String Keyword Null Symbol))
@@ -113,6 +113,9 @@
     (define v (walk* x s))
     (if (and (data? v) (p v)) (succeed s) (fail s))))
 
+(define-syntax-rule (make-relation T)
+  (predicate->relation (make-predicate T)))
+
 (define-syntax (run stx)
   (syntax-parse stx
     #:datum-literals (:)
@@ -126,8 +129,8 @@
     [(_ n^ ([x:id : T]) g ...)
      (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
          #'(run n^ (x) g ...)
-         #'(let ([p (make-predicate T)])
-             (run n^ (x) g ... ((predicate->relation p) x))))]))
+         #'(let ([r (make-relation T)])
+             (run n^ (x) g ... (r x))))]))
 (define-syntax-rule (run* (x) g* ...) (run #f (x) g* ...))
 
 ;;; Streams

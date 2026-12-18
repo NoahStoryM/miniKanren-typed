@@ -14,7 +14,7 @@
 
 (require (for-syntax racket/base syntax/parse))
 
-(provide (except-out (all-defined-out) predicate->relation))
+(provide (except-out (all-defined-out) make-relation predicate->relation))
 
 
 ;;; Terms and substitutions
@@ -294,26 +294,29 @@
     (define v (walk* x s))
     (if (and (data? v) (p v)) (succeed s) (fail s))))
 
+(define-syntax-rule (make-relation T)
+  (predicate->relation (make-predicate T)))
+
 (define-syntax (run stx)
   (syntax-parse stx
     [(_ n (b0 b ...) g ...)
-     (define-values (xs pred-bindings checks)
-       (for/fold ([xs '()] [pred-bindings '()] [checks '()])
+     (define-values (xs relation-bindings checks)
+       (for/fold ([xs '()] [relation-bindings '()] [checks '()])
                  ([b (in-list (syntax->list #'(b0 b ...)))])
          (syntax-parse b
            #:datum-literals (:)
-           [x:id (values (cons #'x xs) pred-bindings checks)]
+           [x:id (values (cons #'x xs) relation-bindings checks)]
            [[x:id : T]
             (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
-                (values (cons #'x xs) pred-bindings checks)
-                (with-syntax ([p (car (generate-temporaries (list #'x)))])
+                (values (cons #'x xs) relation-bindings checks)
+                (with-syntax ([r (car (generate-temporaries (list #'x)))])
                   (values (cons #'x xs)
-                          (cons #'[p (make-predicate T)] pred-bindings)
-                          (cons #'((predicate->relation p) x) checks))))])))
+                          (cons #'[r (make-relation T)] relation-bindings)
+                          (cons #'(r x) checks))))])))
      (with-syntax ([(x ...) (reverse xs)]
-                   [(binding ...) (reverse pred-bindings)]
+                   [(binding ...) (reverse relation-bindings)]
                    [(check ...) (reverse checks)])
-       (if (null? pred-bindings)
+       (if (null? relation-bindings)
            #'(run n q (fresh (x ...)
                         (== (list x ...) q)
                         g ...))

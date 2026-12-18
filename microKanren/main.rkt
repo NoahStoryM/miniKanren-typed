@@ -11,7 +11,7 @@
 
 (require (for-syntax racket/base syntax/parse))
 
-(provide (except-out (all-defined-out) predicate->relation resolved-ground?))
+(provide (except-out (all-defined-out) make-relation predicate->relation resolved-ground?))
 
 
 ;;; Terms, substitutions, and states
@@ -243,31 +243,34 @@
         (stream s/c)
         empty-stream)))
 
+(define-syntax-rule (make-relation T)
+  (predicate->relation (make-predicate T)))
+
 (begin-for-syntax
   (define (parse-run-binders bs)
-    (define-values (xs pred-bindings checks)
-      (for/fold ([xs '()] [pred-bindings '()] [checks '()])
+    (define-values (xs relation-bindings checks)
+      (for/fold ([xs '()] [relation-bindings '()] [checks '()])
                 ([b (in-list (syntax->list bs))])
         (syntax-parse b
           #:datum-literals (:)
-          [x:id (values (cons #'x xs) pred-bindings checks)]
+          [x:id (values (cons #'x xs) relation-bindings checks)]
           [[x:id : T]
            (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
-               (values (cons #'x xs) pred-bindings checks)
-               (with-syntax ([p (car (generate-temporaries (list #'x)))])
+               (values (cons #'x xs) relation-bindings checks)
+               (with-syntax ([r (car (generate-temporaries (list #'x)))])
                  (values (cons #'x xs)
-                         (cons #'[p (make-predicate T)] pred-bindings)
-                         (cons #'((predicate->relation p) x) checks))))])))
-    (values (reverse xs) (reverse pred-bindings) (reverse checks))))
+                         (cons #'[r (make-relation T)] relation-bindings)
+                         (cons #'(r x) checks))))])))
+    (values (reverse xs) (reverse relation-bindings) (reverse checks))))
 
 (define-syntax (run stx)
   (syntax-parse stx
     [(_ n (b ...) g0 g ...)
-     (define-values (xs pred-bindings checks) (parse-run-binders #'(b ...)))
+     (define-values (xs relation-bindings checks) (parse-run-binders #'(b ...)))
      (with-syntax ([(x ...) xs]
-                   [(binding ...) pred-bindings]
+                   [(binding ...) relation-bindings]
                    [(check ...) checks])
-       (if (null? pred-bindings)
+       (if (null? relation-bindings)
            #'(map reify-1st
                   (stream-force-take (call/goal (fresh (x ...) g0 g ...)) n))
            #'(let (binding ...)
@@ -279,11 +282,11 @@
 (define-syntax (run* stx)
   (syntax-parse stx
     [(_ (b ...) g0 g ...)
-     (define-values (xs pred-bindings checks) (parse-run-binders #'(b ...)))
+     (define-values (xs relation-bindings checks) (parse-run-binders #'(b ...)))
      (with-syntax ([(x ...) xs]
-                   [(binding ...) pred-bindings]
+                   [(binding ...) relation-bindings]
                    [(check ...) checks])
-       (if (null? pred-bindings)
+       (if (null? relation-bindings)
            #'(map reify-1st
                   (stream->list (call/goal (fresh (x ...) g0 g ...))))
            #'(let (binding ...)

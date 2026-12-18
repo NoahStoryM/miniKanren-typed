@@ -76,13 +76,16 @@
 
 ;; Internal helpers stay private so legacy callers with same-named bindings do not conflict.
 (module user-helpers typed/racket/base
-  (provide predicate->relation)
+  (provide make-relation predicate->relation)
+  (define make-relation 'user-relation)
   (: predicate->relation Symbol)
   (define predicate->relation 'user-helper))
 (module legacy-caller typed/racket/base
   (require (except-in typed/rackunit fail)
            (submod ".." user-helpers)
            "../main.rkt")
+  (check-equal? make-relation 'user-relation)
+  (check-equal? (run 1 ([Integer : Integer]) (== Integer 42)) '((42)))
   (check-equal? predicate->relation 'user-helper)
   (check-equal? (run 1 (q) (== q 42)) '((42))))
 (require 'legacy-caller)
