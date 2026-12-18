@@ -136,7 +136,25 @@ variable and each answer is its value.  In the second form, each
 their values.  Unassociated variables are reified as @racket['_0],
 @racket['_1], and so on.  (Chapter 1.)
 
+In the list-binder form each binder may be an identifier or an annotation
+@racket[[x : T]]. The bare @racket[q] form remains unchanged.
+
+An annotation adds a goal @emph{after} the query's own goals and
+before counting or reifying answers. The bound variable is still a
+@racket[Var]; the check accepts a finite, fully resolved term when
+@racket[make-predicate] accepts it for the annotated type. Types that
+cannot be converted to a predicate are rejected by Typed Racket.
+An unannotated binder or a binder annotated with the built-in
+@racket[Any] adds no goal, so it can still have a symbolic answer.
+These are answer checks, not static types for logic variables or
+constraints propagated by unification. They do not add annotations
+to @racket[fresh]. See @secref["typed-run-elaboration"] for the
+schematic expansion.
+Since the check is appended, it cannot undo a committed choice made by
+@racket[conda] or @racket[condu].
+
 @mk-examples[
+(run* ([x : Integer] y) (== x 42) (== y 'tag))
 (run* q (== q '(1 2)))
 (run* (x y) (== x y))
 (run 0 q succeed)
@@ -145,7 +163,8 @@ their values.  Unassociated variables are reified as @racket['_0],
 
 @defform[(run* q goal ...)]{
 Like @racket[run] with @racket[n] equal to @racket[#f].  It also
-accepts the form @racket[(run* (x ...+) goal ...)].
+accepts the form @racket[(run* (x ...+) goal ...)], with the same optional
+annotations in its binder list.
 }
 
 @section[#:tag "trs2-goals"]{Goals and Relations}

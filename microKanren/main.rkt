@@ -9,7 +9,9 @@
 ;; Copyright (C) 2013 Jason Hemann and Daniel P. Friedman.  MIT License;
 ;; see NOTICE for the full text and for the changes made here.
 
-(provide (all-defined-out))
+(require (for-syntax racket/base syntax/parse))
+
+(provide (except-out (all-defined-out) make-relation predicate->relation resolved-ground?))
 
 
 ;;; Terms, substitutions, and states
@@ -221,11 +223,76 @@
 (define-syntax-rule (conde [g0 g ...] ...)
   (disj+ (conj+ g0 g ...) ...))
 
-(define-syntax-rule (run n (x ...) g0 g ...)
-  (map reify-1st (stream-force-take (call/goal (fresh (x ...) g0 g ...)) n)))
+(: resolved-ground? (→ Term Substitution Boolean))
+(define (resolved-ground? v s)
+  (let loop : Boolean ([v : Term v] [path : (Listof (Pair Term Term)) '()])
+    (define w (walk v s))
+    (cond
+      [(var? w) #f]
+      [(pair? w)
+       (and (not (memq w path))
+            (let ([more (cons w path)])
+              (and (loop (car w) more) (loop (cdr w) more))))]
+      [else #t])))
 
-(define-syntax-rule (run* (x ...) g0 g ...)
-  (map reify-1st (stream->list (call/goal (fresh (x ...) g0 g ...)))))
+(: predicate->relation (→ (→ Term Boolean) (→ Term Goal)))
+(define ((predicate->relation p) x)
+  (λ ([s/c : State])
+    (if (and (resolved-ground? x (car s/c))
+             (p (walk* x (car s/c))))
+        (stream s/c)
+        empty-stream)))
+
+(define-syntax-rule (make-relation T)
+  (predicate->relation (make-predicate T)))
+
+(begin-for-syntax
+  (define (parse-run-binders bs)
+    (define-values (xs relation-bindings checks)
+      (for/fold ([xs '()] [relation-bindings '()] [checks '()])
+                ([b (in-list (syntax->list bs))])
+        (syntax-parse b
+          #:datum-literals (:)
+          [x:id (values (cons #'x xs) relation-bindings checks)]
+          [[x:id : T]
+           (if (and (identifier? #'T) (free-identifier=? #'T #'Any))
+               (values (cons #'x xs) relation-bindings checks)
+               (with-syntax ([r (car (generate-temporaries (list #'x)))])
+                 (values (cons #'x xs)
+                         (cons #'[r (make-relation T)] relation-bindings)
+                         (cons #'(r x) checks))))])))
+    (values (reverse xs) (reverse relation-bindings) (reverse checks))))
+
+(define-syntax (run stx)
+  (syntax-parse stx
+    [(_ n (b ...) g0 g ...)
+     (define-values (xs relation-bindings checks) (parse-run-binders #'(b ...)))
+     (with-syntax ([(x ...) xs]
+                   [(binding ...) relation-bindings]
+                   [(check ...) checks])
+       (if (null? relation-bindings)
+           #'(map reify-1st
+                  (stream-force-take (call/goal (fresh (x ...) g0 g ...)) n))
+           #'(let (binding ...)
+               (map reify-1st
+                    (stream-force-take
+                     (call/goal (fresh (x ...) g0 g ... check ...))
+                     n)))))]))
+
+(define-syntax (run* stx)
+  (syntax-parse stx
+    [(_ (b ...) g0 g ...)
+     (define-values (xs relation-bindings checks) (parse-run-binders #'(b ...)))
+     (with-syntax ([(x ...) xs]
+                   [(binding ...) relation-bindings]
+                   [(check ...) checks])
+       (if (null? relation-bindings)
+           #'(map reify-1st
+                  (stream->list (call/goal (fresh (x ...) g0 g ...))))
+           #'(let (binding ...)
+               (map reify-1st
+                    (stream->list
+                     (call/goal (fresh (x ...) g0 g ... check ...)))))))]))
 
 (: empty-state State)
 (define empty-state (cons '() 0))

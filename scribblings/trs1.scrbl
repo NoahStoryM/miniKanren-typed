@@ -21,7 +21,7 @@ including the interleaving forms @racket[condi] and @racket[alli] and
 the committed-choice forms @racket[conda] and @racket[condu].  The
 types make the structure of the implementation visible: terms,
 substitutions, goals, and the lazy streams that carry answers all have
-names, and every internal operator is exported so that it can be
+names, and the core operators are exported so that it can be
 inspected and tested in isolation.
 
 @section[#:tag "trs1-basis"]{Implementation Basis}
@@ -174,7 +174,8 @@ the goal holds.  A goal that fails returns the empty stream.
 @deftogether[(@defform[(run n (x) goal ...)
                        #:contracts ([n (Option Integer)])]
               @defform[(run* (x) goal ...)])]{
-Introduces a fresh variable @racket[x], runs the conjunction of the
+Introduces a fresh variable @racket[x], optionally written @racket[[x : T]] in the
+binder list, runs the conjunction of the
 @racket[goal]s from the empty substitution, and returns a list of at
 most @racket[n] values of @racket[x], each fully @racket[reify]d.
 When @racket[n] is @racket[#f], all values are returned, and the
@@ -184,7 +185,22 @@ computation diverges if there are infinitely many.  @racket[run*] is
 Unassociated variables in an answer are reified as the symbols
 @racket['_.0], @racket['_.1], and so on, in order of first appearance.
 
+An annotation adds a goal @emph{after} the query's own goals and
+before counting or reifying answers. The bound variable is still a
+@racket[Var]; the check accepts a finite, fully resolved term when
+@racket[make-predicate] accepts it for the annotated type. Types that
+cannot be converted to a predicate are rejected by Typed Racket.
+An unannotated binder or a binder annotated with the built-in
+@racket[Any] adds no goal, so it can still have a symbolic answer.
+These are answer checks, not static types for logic variables or
+constraints propagated by unification. They do not add annotations
+to @racket[fresh]. See @secref["typed-run-elaboration"] for the
+schematic expansion.
+Since the check is appended, it cannot undo a committed choice made by
+@racket[conda] or @racket[condu].
+
 @mk-examples[
+(run 1 ([q : Integer]) (conde [(== q 'no)] [(== q 42)]))
 (run* (q) (== q '(1 2)))
 (run* (q) (fresh (a b) (== q (list a b a))))
 (run 0 (q) succeed)

@@ -274,7 +274,27 @@ Applies @racket[f] to @racket[n] fresh variables.
                        #:contracts ([n Natural])]
               @defform[(run* (x ...+) goal ...+)])]{
 Runs the goals with fresh variables @racket[x ...] and returns at most
-@racket[n] (or all) values of the first variable, reified.
+@racket[n] (or all) values of the first variable, reified. Any binder
+may be an identifier or an annotation @racket[[x : T]]. An annotation
+on a later variable still filters the answers; it does not make that
+variable part of the result.
+
+An annotation adds a goal @emph{after} the query's own goals and
+before counting or reifying answers. The bound variable is still a
+@racket[Var]; the check accepts a finite, fully resolved term when
+@racket[make-predicate] accepts it for the annotated type. Types that
+cannot be converted to a predicate are rejected by Typed Racket.
+An unannotated binder or a binder annotated with the built-in
+@racket[Any] adds no goal, so it can still have a symbolic answer.
+These are answer checks, not static types for logic variables or
+constraints propagated by unification. They do not add annotations
+to @racket[fresh]. See @secref["typed-run-elaboration"] for the
+schematic expansion.
+
+@mk-examples[
+(run* (x [y : Integer]) (== x 'tag) (== y 42))
+(run* (x [y : Integer]) (== x 'tag) (== y 'no))
+]
 }
 
 @deftogether[(@defthing[empty-state State]
